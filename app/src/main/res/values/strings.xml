@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dorna Kiosk</string>
+    <string name="settings_title">Dorna Kiosk Settings</string>
+
+    <string name="menu_reload">Reload page</string>
+    <string name="menu_home">Go to start page</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_exit">Exit kiosk</string>
+
+    <string name="pin_title">Enter PIN</string>
+    <string name="pin_hint">PIN</string>
+
+    <string name="label_url">Start URL</string>
+    <string name="hint_url">https://example.com</string>
+    <string name="label_pin">Admin PIN (empty = no PIN)</string>
+    <string name="hint_pin">e.g. 1234</string>
+    <string name="label_keep_screen_on">Keep screen on</string>
+    <string name="label_lock_task">Pin screen (lock task mode)</string>
+    <string name="label_autostart">Start automatically after boot</string>
+    <string name="label_launcher_mode">Kiosk launcher mode (home button returns here)</string>
+    <string name="launcher_pick_hint">Now choose Dorna Kiosk as the default Home app</string>
+    <string name="button_overlay">Grant “display over other apps” (for boot autostart)</string>
+    <string name="button_save">Save &amp; start kiosk</string>
+    <string name="url_required">Please enter a URL</string>
+
+    <string name="overlay_dialog_title">One more permission</string>
+    <string name="overlay_dialog_message">To start automatically after the tablet reboots, Dorna Kiosk needs the “display over other apps” permission. Grant it on the next screen, then come back and tap Save again.</string>
+    <string name="overlay_dialog_grant">Grant now</string>
+    <string name="overlay_dialog_skip">Skip</string>
+</resources>
