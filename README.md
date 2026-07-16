@@ -27,22 +27,27 @@ swipe-in side menu and PIN-protected admin access.
 ## Installing on a tablet (sideload)
 
 1. Copy `app/build/outputs/apk/release/app-release.apk` to the tablet
-   (USB, cloud link, or `adb install app-release.apk`).
+   (QR Code for google drive link).
 2. On the tablet, open the APK and allow *Install unknown apps* when prompted.
 3. Launch **Dorna Kiosk** — it opens Settings on first run.
 4. Enter the **Start URL** and an **Admin PIN**, then tap **Save & start kiosk**.
 
-## Recommended lockdown steps (per device)
+## Recommended settings (per device)
 
-1. In Settings, tap **Grant "display over other apps"** and allow it — required
-   for reliable auto-start after boot on Android 10+.
-2. Enable **Kiosk launcher mode** and choose Dorna Kiosk as the default Home
-   app when Android asks. (To undo later: Settings → toggle it off, then pick
-   the original launcher under Android Settings → Apps → Default apps → Home.)
-3. Optionally enable **Pin screen (lock task mode)** — Android will show a
-   one-time confirmation on the device.
-4. In Android settings, disable the lock screen (Security → Screen lock →
-   None) so the kiosk is visible right after boot.
+In the app's Settings, enable **everything except Kiosk launcher mode**:
+
+1. **Keep screen on** ✅
+2. **Pin screen (lock task mode)** ✅ — Android shows a one-time
+   confirmation on the device.
+3. **Start automatically after boot** ✅ — then tap **Grant "display over
+   other apps"** and allow it (required for auto-start on Android 10+; the
+   app also prompts for this when you save).
+4. **Kiosk launcher mode** ❌ — leave off. (Only turn it on if a device needs
+   the home button locked down too; Android will ask you to pick Dorna Kiosk
+   as the Home app. To undo later: toggle it off, then pick the original
+   launcher under Android Settings → Apps → Default apps → Home.)
+5. In Android settings, disable the lock screen (Security → Screen lock →
+   None or Swipe) so the kiosk comes up right after boot.
 
 ## Optional: silent lock task (device owner mode)
 
