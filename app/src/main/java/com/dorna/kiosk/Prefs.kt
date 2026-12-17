@@ -29,5 +29,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("autostartOnBoot", true)
         set(v) = sp.edit().putBoolean("autostartOnBoot", v).apply()
 
+    /** Screen brightness for the kiosk window, 0.0-1.0; -1 = follow the system setting. */
+    var brightness: Float
+        get() = sp.getFloat("brightness", -1f)
+        set(v) = sp.edit().putFloat("brightness", v).apply()
+
+    /** Launcher mode was switched off by "Exit kiosk"; turn it back on when the kiosk reopens. */
+    var launcherSuspended: Boolean
+        get() = sp.getBoolean("launcherSuspended", false)
+        set(v) = sp.edit().putBoolean("launcherSuspended", v).apply()
+
     val isConfigured: Boolean get() = startUrl.isNotBlank()
 }

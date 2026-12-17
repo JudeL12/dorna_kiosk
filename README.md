@@ -13,7 +13,12 @@ swipe-in side menu and PIN-protected admin access.
   - Reload page
   - Go to start page
   - Settings *(PIN protected)*
-  - Exit kiosk *(PIN protected)*
+  - Exit kiosk *(PIN protected)* — unpins the screen and, if launcher mode
+    is on, switches it off until the kiosk is opened again, so the home button
+    goes to the normal launcher
+  - **Brightness** slider (remembered per tablet; applies while the kiosk is
+    on screen)
+  - **Version number** and a **Check for update** button at the bottom
 - **Admin PIN** — set in Settings; leave empty to disable.
 - **Auto-start on boot** — launches the kiosk when the tablet powers on.
 - **Kiosk launcher mode** — makes Dorna Kiosk the device's Home app, so the
@@ -72,8 +77,26 @@ in-app "release device owner" button to be added).
 
 ## Exiting the kiosk
 
-Swipe from the left edge → **Exit kiosk** → enter the PIN. If launcher mode is
-on, also disable it in Settings so the home button stops returning to the app.
+Swipe from the left edge → **Exit kiosk** → enter the PIN. Pinning stops and,
+if launcher mode is on, it is turned off temporarily so the home button takes
+you to the tablet's normal home screen. Opening Dorna Kiosk again (or a reboot
+with auto-start) turns launcher mode back on. Android may ask you to pick the
+Home app again at that point.
+
+## Updating tablets (Check for update)
+
+From v1.3 on, tablets update themselves from GitHub Releases — no need to
+re-download the APK on each device:
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and build.
+2. On https://github.com/JudeL12/dorna_kiosk/releases create a release whose
+   tag is the version (e.g. `v1.4`) and attach the signed APK.
+3. On a tablet: swipe in the menu → **Check for update** → **Update** → PIN.
+
+As device owner the update installs silently. Otherwise Android asks once to
+allow Dorna Kiosk to install apps (allow it, then tap Update again) and shows
+its own "Update this app?" confirmation. The kiosk reopens by itself after the
+update. Tablets still on v1.2 need one last manual install of v1.3.
 
 ## Building from source
 

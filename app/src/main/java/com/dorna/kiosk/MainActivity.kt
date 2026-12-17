@@ -7,12 +7,14 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -28,6 +30,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import android.view.MotionEvent
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -73,6 +79,9 @@ class MainActivity : AppCompatActivity() {
         drawerLayout = findViewById(R.id.drawerLayout)
         webView = findViewById(R.id.webView)
 
+        // Opening the kiosk again undoes a temporary "Exit kiosk".
+        restoreLauncherModeAfterExit()
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
         showOverLockScreen()
         setupWebView()
@@ -102,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         applyImmersiveMode()
+        applyBrightness(prefs.brightness)
 
         if (prefs.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -256,11 +266,176 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.menuExit).setOnClickListener {
             drawerLayout.closeDrawers()
-            requirePin {
-                stopLockTaskIfNeeded()
-                finishAffinity()
-            }
+            requirePin { exitKiosk() }
         }
+        setupBrightnessBar()
+        setupVersionFooter()
+    }
+
+    // ---- Exit -------------------------------------------------------------
+
+    /**
+     * Leaves the kiosk until it is opened again: unpins the screen and, if
+     * launcher mode is on, switches it off for now so the home button goes to
+     * the normal launcher instead of straight back here.
+     */
+    private fun exitKiosk() {
+        handler.removeCallbacks(lockTaskRunnable)
+        stopLockTaskIfNeeded()
+        if (isLauncherModeEnabled()) {
+            prefs.launcherSuspended = true
+            setLauncherMode(false)
+        }
+        finishAffinity()
+    }
+
+    private fun restoreLauncherModeAfterExit() {
+        if (prefs.launcherSuspended) {
+            prefs.launcherSuspended = false
+            setLauncherMode(true)
+        }
+    }
+
+    private fun homeAlias() = ComponentName(this, "$packageName.HomeAlias")
+
+    private fun isLauncherModeEnabled(): Boolean =
+        packageManager.getComponentEnabledSetting(homeAlias()) ==
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+    private fun setLauncherMode(enabled: Boolean) {
+        runCatching {
+            packageManager.setComponentEnabledSetting(
+                homeAlias(),
+                if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+        }
+    }
+
+    // ---- Brightness -------------------------------------------------------
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupBrightnessBar() {
+        val bar = findViewById<SeekBar>(R.id.brightnessBar)
+        val label = findViewById<TextView>(R.id.brightnessLabel)
+
+        val start = prefs.brightness.takeIf { it >= 0f } ?: systemBrightness()
+        bar.progress = (start * 100).toInt().coerceIn(0, 100)
+        label.text = getString(R.string.brightness_value, bar.progress)
+
+        // Keep the drawer from treating a slide on the bar as a swipe to close.
+        bar.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            false
+        }
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                // Never fully black: 0% maps to the dimmest visible level.
+                val value = (progress / 100f).coerceAtLeast(MIN_BRIGHTNESS)
+                applyBrightness(value)
+                label.text = getString(R.string.brightness_value, progress)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                prefs.brightness = (seekBar.progress / 100f).coerceAtLeast(MIN_BRIGHTNESS)
+            }
+        })
+    }
+
+    /** Sets the kiosk window's brightness (no system permission needed). -1 = system default. */
+    private fun applyBrightness(value: Float) {
+        val lp = window.attributes
+        lp.screenBrightness =
+            if (value < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value
+        window.attributes = lp
+    }
+
+    private fun systemBrightness(): Float =
+        runCatching {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+        }.getOrDefault(0.5f)
+
+    // ---- Version and updates ---------------------------------------------
+
+    private fun setupVersionFooter() {
+        val current = Updater.currentVersion(this)
+        findViewById<TextView>(R.id.versionText).text = getString(R.string.version_text, current)
+        findViewById<Button>(R.id.menuUpdate).setOnClickListener { checkForUpdate(current) }
+    }
+
+    private fun checkForUpdate(current: String) {
+        Toast.makeText(this, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        Thread {
+            val result = runCatching { Updater.fetchLatest() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onFailure {
+                    Toast.makeText(
+                        this, getString(R.string.update_failed, it.message ?: it.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                result.onSuccess { release ->
+                    if (release == null || !Updater.isNewer(release.version, current)) {
+                        Toast.makeText(this, getString(R.string.update_latest, current), Toast.LENGTH_LONG).show()
+                    } else {
+                        offerUpdate(release, current)
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun offerUpdate(release: Updater.Release, current: String) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.update_available_title)
+            .setMessage(getString(R.string.update_available_message, release.version, current))
+            .setPositiveButton(R.string.update_install) { _, _ ->
+                drawerLayout.closeDrawers()
+                requirePin { downloadAndInstall(release) }
+            }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
+    }
+
+    private fun downloadAndInstall(release: Updater.Release) {
+        val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        val deviceOwner = dpm.isDeviceOwnerApp(packageName)
+        if (!deviceOwner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !packageManager.canRequestPackageInstalls()
+        ) {
+            // One-time: allow Dorna Kiosk to install updates, then tap Update again.
+            stopLockTaskIfNeeded()
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                )
+            }
+            return
+        }
+        Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show()
+        Thread {
+            val result = runCatching { Updater.install(this, Updater.download(this, release.apkUrl)) }
+            runOnUiThread {
+                result.onFailure {
+                    Toast.makeText(
+                        this, getString(R.string.update_install_failed, it.message ?: it.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                // Without device owner, Android shows its own confirmation screen,
+                // which screen pinning would block. The kiosk re-pins when it reopens.
+                if (result.isSuccess && !deviceOwner) {
+                    handler.removeCallbacks(lockTaskRunnable)
+                    stopLockTaskIfNeeded()
+                }
+            }
+        }.start()
     }
 
     /** Runs [action] immediately if no PIN is set, otherwise asks for it first. */
@@ -332,5 +507,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val RETRY_INTERVAL_MS = 8_000L
+        private const val MIN_BRIGHTNESS = 0.02f
     }
 }
