@@ -286,7 +286,28 @@ class MainActivity : AppCompatActivity() {
             prefs.launcherSuspended = true
             setLauncherMode(false)
         }
+        // Go straight to the tablet's own home screen. Without this, Android
+        // has no default Home app once ours is switched off and shows its
+        // "choose a Home app" screen instead.
+        otherLauncherIntent()?.let { runCatching { startActivity(it) } }
         finishAffinity()
+    }
+
+    /** The device's own launcher (never ours, never the Settings fallback screen). */
+    private fun otherLauncherIntent(): Intent? {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val candidates = packageManager.queryIntentActivities(home, 0)
+            .filter {
+                val pkg = it.activityInfo.packageName
+                pkg != packageName && pkg != "com.android.settings"
+            }
+        val best = candidates.firstOrNull {
+            (it.activityInfo.applicationInfo.flags and
+                android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+        } ?: candidates.firstOrNull() ?: return null
+        return Intent(home)
+            .setClassName(best.activityInfo.packageName, best.activityInfo.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     private fun restoreLauncherModeAfterExit() {

@@ -79,7 +79,7 @@ in-app "release device owner" button to be added).
 
 Swipe from the left edge → **Exit kiosk** → enter the PIN. Pinning stops and,
 if launcher mode is on, it is turned off temporarily so the home button takes
-you to the tablet's normal home screen. Opening Dorna Kiosk again (or a reboot
+you to the tablet's normal home screen (the kiosk opens it for you). Opening Dorna Kiosk again (or a reboot
 with auto-start) turns launcher mode back on. Android may ask you to pick the
 Home app again at that point.
 
