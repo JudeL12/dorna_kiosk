@@ -11,16 +11,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Self-update from GitHub Releases.
+ * Self-update from this repo's main branch.
  *
- * Publish a release on https://github.com/JudeL12/dorna_kiosk/releases with a
- * tag like `v1.3` (matching `versionName`) and the signed APK attached. The
- * kiosk compares that tag with its own version and, if newer, downloads the
- * APK and hands it to Android's PackageInstaller. The APK must be signed with
- * the same keystore, or Android refuses to install it over the old version.
+ * `version.json` at the root of https://github.com/JudeL12/dorna_kiosk says
+ * which version is current and which APK file in the repo holds it:
+ *
+ *     {"version": "1.5", "apk": "DornaKiosk-v1.5.apk"}
+ *
+ * To ship an update: bump versionCode/versionName, build, commit the APK at
+ * the repo root and update version.json. The kiosk compares that version with
+ * its own and, if newer, downloads the APK and hands it to Android's
+ * PackageInstaller. The APK must be signed with the same keystore, or Android
+ * refuses to install it over the old version.
+ *
+ * If version.json is missing, the latest GitHub Release (tag vX.Y with an APK
+ * attached) is used instead.
  */
 object Updater {
 
+    private const val RAW_BASE = "https://raw.githubusercontent.com/JudeL12/dorna_kiosk/main/"
     private const val LATEST_RELEASE_URL =
         "https://api.github.com/repos/JudeL12/dorna_kiosk/releases/latest"
 
@@ -31,8 +40,33 @@ object Updater {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "?"
 
-    /** Blocking: call off the main thread. Returns null when there are no releases. */
-    fun fetchLatest(): Release? {
+    /** Blocking: call off the main thread. Returns null when nothing is published. */
+    fun fetchLatest(): Release? = fromVersionFile() ?: fromReleases()
+
+    private fun fromVersionFile(): Release? {
+        // The timestamp keeps caches from serving an old version.json.
+        val url = RAW_BASE + "version.json?t=" + System.currentTimeMillis()
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            useCaches = false
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("User-Agent", "DornaKiosk")
+        }
+        try {
+            if (conn.responseCode == 404) return null
+            if (conn.responseCode != 200) error("HTTP ${conn.responseCode}")
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val version = json.getString("version").trim().removePrefix("v").removePrefix("V")
+            val apk = json.getString("apk").trim()
+            val apkUrl = if (apk.startsWith("http")) apk else RAW_BASE + apk
+            return Release(version, apkUrl)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fromReleases(): Release? {
         val conn = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 15_000

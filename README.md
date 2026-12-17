@@ -85,6 +85,51 @@ Home app again at that point.
 
 ## Updating tablets (Check for update)
 
+Tablets update themselves from this repo's `main` branch — no need to
+re-download the APK on each device:
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and build.
+2. Commit the signed APK at the repo root (e.g. `DornaKiosk-v1.6.apk`) and
+   point `version.json` at it: `{"version": "1.6", "apk": "DornaKiosk-v1.6.apk"}`.
+3. On a tablet: swipe in the menu → **Check for update** → **Update** → PIN.
+
+As device owner the update installs silently. Otherwise Android asks once to
+allow Dorna Kiosk to install apps (allow it, then tap Update again) and shows
+its own "Update this app?" confirmation. The kiosk reopens by itself after the
+update. Tablets on v1.4 or older need one manual install of v1.5 (their
+update button only reads GitHub Releases).
+
+## Optional: silent lock task (device owner mode)
+
+By default Android shows an "app is pinned" popup when screen pinning starts.
+To pin **silently** (and un-escapably, like Fully Kiosk's provisioned mode),
+make the app device owner — one-time, per tablet:
+
+1. The tablet must have **no Google/Samsung accounts** added yet (fresh or
+   factory-reset device, skip account sign-in during setup).
+2. Enable USB debugging (Settings → About → tap Build number 7× →
+   Developer options → USB debugging), connect USB, then run:
+
+   ```
+   adb shell dpm set-device-owner com.dorna.kiosk/.KioskAdminReceiver
+   ```
+
+3. In the app, enable **Pin screen (lock task mode)** — it now engages with no
+   popup and cannot be escaped with back/home/recents.
+
+To undo device owner mode later, factory reset the tablet (or ask for an
+in-app "release device owner" button to be added).
+
+## Exiting the kiosk
+
+Swipe from the left edge → **Exit kiosk** → enter the PIN. Pinning stops and,
+if launcher mode is on, it is turned off temporarily so the home button takes
+you to the tablet's normal home screen (the kiosk opens it for you). Opening Dorna Kiosk again (or a reboot
+with auto-start) turns launcher mode back on. Android may ask you to pick the
+Home app again at that point.
+
+## Updating tablets (Check for update)
+
 From v1.3 on, tablets update themselves from GitHub Releases — no need to
 re-download the APK on each device:
 
