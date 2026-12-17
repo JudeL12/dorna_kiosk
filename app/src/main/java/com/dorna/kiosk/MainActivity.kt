@@ -43,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.drawerlayout.widget.DrawerLayout
 
+// 1.8: test release to confirm updates install while the screen is pinned.
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
