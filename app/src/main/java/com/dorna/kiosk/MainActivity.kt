@@ -43,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.drawerlayout.widget.DrawerLayout
 
+// 1.6: test release to confirm "Check for update" works end to end.
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
