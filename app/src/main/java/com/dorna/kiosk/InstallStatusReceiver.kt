@@ -25,6 +25,15 @@ class InstallStatusReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // the app restarts via MY_PACKAGE_REPLACED
             else -> {
+                // Failed or cancelled: allow pinning again and bring the kiosk
+                // back to the front, which re-pins it.
+                Updater.updateInProgress = false
+                runCatching {
+                    context.startActivity(
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    )
+                }
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "unknown error"
                 Toast.makeText(
                     context,

@@ -35,6 +35,15 @@ object Updater {
 
     data class Release(val version: String, val apkUrl: String)
 
+    /**
+     * True while Android's update confirmation may be on screen: the kiosk
+     * stays unpinned so that screen is not blocked. Cleared when the install
+     * fails or is cancelled ([InstallStatusReceiver]); a successful update
+     * restarts the app, which starts with this false.
+     */
+    @Volatile
+    var updateInProgress = false
+
     fun currentVersion(context: Context): String =
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName

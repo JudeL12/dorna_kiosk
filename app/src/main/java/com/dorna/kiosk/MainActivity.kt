@@ -43,7 +43,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.drawerlayout.widget.DrawerLayout
 
-// 1.6: test release to confirm "Check for update" works end to end.
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
@@ -442,22 +441,36 @@ class MainActivity : AppCompatActivity() {
         }
         Toast.makeText(this, R.string.update_downloading, Toast.LENGTH_LONG).show()
         Thread {
-            val result = runCatching { Updater.install(this, Updater.download(this, release.apkUrl)) }
+            val apk = runCatching { Updater.download(this, release.apkUrl) }
             runOnUiThread {
-                result.onFailure {
-                    Toast.makeText(
-                        this, getString(R.string.update_install_failed, it.message ?: it.javaClass.simpleName),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-                // Without device owner, Android shows its own confirmation screen,
-                // which screen pinning would block. The kiosk re-pins when it reopens.
-                if (result.isSuccess && !deviceOwner) {
+                apk.onFailure { showInstallFailure(it); return@runOnUiThread }
+                // Without device owner, Android shows its own "Update this app?"
+                // screen, which screen pinning blocks ("user rejected"). Unpin
+                // first and stay unpinned until the update finishes or is cancelled.
+                if (!deviceOwner) {
+                    Updater.updateInProgress = true
                     handler.removeCallbacks(lockTaskRunnable)
                     stopLockTaskIfNeeded()
                 }
+                Thread {
+                    val installed = runCatching { Updater.install(this, apk.getOrThrow()) }
+                    runOnUiThread {
+                        installed.onFailure {
+                            Updater.updateInProgress = false
+                            showInstallFailure(it)
+                            if (prefs.lockTask) startLockTaskIfNeeded()
+                        }
+                    }
+                }.start()
             }
         }.start()
+    }
+
+    private fun showInstallFailure(e: Throwable) {
+        Toast.makeText(
+            this, getString(R.string.update_install_failed, e.message ?: e.javaClass.simpleName),
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     /** Runs [action] immediately if no PIN is set, otherwise asks for it first. */
@@ -490,7 +503,7 @@ class MainActivity : AppCompatActivity() {
     private var lockTaskAttempts = 0
     private val lockTaskRunnable = object : Runnable {
         override fun run() {
-            if (!prefs.lockTask || isPinned()) return
+            if (!prefs.lockTask || isPinned() || Updater.updateInProgress) return
             if (hasWindowFocus()) startLockTaskIfNeeded()
             if (!isPinned() && ++lockTaskAttempts < 30) {
                 handler.postDelayed(this, 2_000)
@@ -504,6 +517,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startLockTaskIfNeeded() {
+        if (Updater.updateInProgress) return
         if (isPinned()) return
 
         // If provisioned as device owner, whitelist ourselves first so lock task
